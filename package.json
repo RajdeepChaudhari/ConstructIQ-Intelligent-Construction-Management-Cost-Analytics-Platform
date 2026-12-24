@@ -1,0 +1,33 @@
+{
+  "name": "constructiq",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web,worker -c blue,green,magenta \"npm:dev:api\" \"npm:dev:web\" \"npm:dev:worker\"",
+    "dev:web": "npm --workspace apps/web run dev -- --host 0.0.0.0",
+    "dev:api": "npm --workspace apps/api run dev",
+    "build": "npm --workspace apps/web run build",
+    "db:generate": "npm --workspace apps/api run db:generate",
+    "db:migrate": "npm --workspace apps/api run db:migrate",
+    "db:seed": "npm --workspace apps/api run db:seed",
+    "test": "node --test apps/api/tests/money.test.mjs apps/web/tests/format.test.mjs && npm run test:workflows && npm run test:ui",
+    "db:push": "npm --workspace apps/api run db:push",
+    "db:migrate:deploy": "npm --workspace apps/api run db:migrate:deploy",
+    "test:workflows": "vitest run apps/api/tests/workflows.test.js",
+    "test:ui": "npm --workspace apps/web run test -- --run tests/DataTools.test.jsx",
+    "test:e2e": "playwright test",
+    "test:analytics": "python -m pytest services/analytics -q",
+    "test:migrations": "node apps/api/tests/migrations.mjs",
+    "test:integration": "node apps/api/tests/integration.mjs",
+    "dev:worker": "node --watch apps/api/src/worker.js"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "concurrently": "^9.2.1"
+  }
+}

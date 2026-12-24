@@ -1,0 +1,17 @@
+import '../src/env.js';
+import bcrypt from 'bcrypt';
+import prisma from '../src/db.js';
+const email='owner@demo.constructiq.local';
+if(await prisma.organization.findFirst({where:{isDemo:true}})){console.log('Demo organization exists; no changes made.');await prisma.$disconnect();process.exit(0)}
+const org=await prisma.organization.create({data:{name:'Demo • Buildwise Contractors',isDemo:true,users:{create:{name:'Aarav Sharma',email,passwordHash:await bcrypt.hash('Demo-ConstructIQ-2026!',12),role:'OWNER'}},projects:{create:[{name:'Indiranagar Residence',code:'BLD-026',clientName:'Meera Kapoor',status:'ACTIVE',budgetPaise:850000000n,contractValuePaise:1120000000n},{name:'Whitefield Office Fit-out',code:'BLD-025',clientName:'Northstar Labs',status:'ACTIVE',budgetPaise:460000000n,contractValuePaise:625000000n},{name:'Jayanagar Community Hall',code:'BLD-024',clientName:'Jayanagar Trust',status:'COMPLETED',budgetPaise:320000000n,contractValuePaise:398000000n}]},workers:{create:[{name:'Ramesh Kumar',trade:'Mason',dailyWagePaise:90000n},{name:'Suresh Yadav',trade:'Carpenter',dailyWagePaise:110000n},{name:'Anil Das',trade:'Electrician',dailyWagePaise:125000n}]},materials:{create:[{name:'Cement',unit:'bags',minimumStock:20},{name:'TMT steel',unit:'tonnes',minimumStock:1}]},equipment:{create:[{name:'Portable site mixer',assetTag:'DEMO-EQUIP-01',category:'Concrete equipment',notes:'Demo asset for site assignment and status tracking'}]}}});
+const p=await prisma.project.findFirst({where:{organizationId:org.id,code:'BLD-026'}});
+await prisma.expense.createMany({data:[{organizationId:org.id,projectId:p.id,category:'Materials',description:'Steel reinforcement',amountPaise:8400000n,status:'APPROVED'},{organizationId:org.id,projectId:p.id,category:'Labour',description:'Site labour settlement',amountPaise:3250000n,status:'APPROVED'}]});
+await prisma.stockMovement.createMany({data:[{materialId:(await prisma.material.findFirst({where:{organizationId:org.id,name:'Cement'}})).id,type:'RECEIPT',quantity:100,unitCostPaise:42000n},{materialId:(await prisma.material.findFirst({where:{organizationId:org.id,name:'Cement'}})).id,type:'CONSUMPTION',quantity:83}]});
+const demoWorkers=await prisma.worker.findMany({where:{organizationId:org.id},take:2});
+await prisma.attendance.createMany({data:demoWorkers.map((worker,index)=>({organizationId:org.id,projectId:p.id,workerId:worker.id,workDate:new Date('2025-03-20T00:00:00.000Z'),status:index===0?'PRESENT':'HALF_DAY',wageRatePaise:worker.dailyWagePaise,payablePaise:worker.dailyWagePaise/(index===0?1n:2n)}))});
+await prisma.dailySiteReport.create({data:{organizationId:org.id,projectId:p.id,reportDate:new Date('2025-03-20T00:00:00.000Z'),workCompleted:'First floor slab shuttering completed; steel reinforcement inspected.',issues:'Cement stock is near reorder level.',safetyNotes:'Morning PPE check completed.',status:'SUBMITTED'}});const client=await prisma.client.create({data:{organizationId:org.id,name:'Meera Kapoor',email:'meera@example.test',phone:'+91 98765 43210'}});
+const invoice=await prisma.invoice.create({data:{organizationId:org.id,clientId:client.id,projectId:p.id,number:'INV-DEMO-001',totalPaise:25000000n,paidPaise:10000000n,dueDate:new Date('2025-02-01T00:00:00.000Z')}});
+await prisma.invoicePayment.create({data:{organizationId:org.id,invoiceId:invoice.id,reference:'DEMO-UPI-001',amountPaise:10000000n,method:'UPI',receivedAt:new Date('2025-01-15T00:00:00.000Z')}});console.log('Demo login: owner@demo.constructiq.local / Demo-ConstructIQ-2026!');await prisma.$disconnect();
+
+
+

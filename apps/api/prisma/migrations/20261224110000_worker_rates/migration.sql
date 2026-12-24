@@ -1,0 +1,2 @@
+ALTER TABLE "Worker" ADD COLUMN "hourlyWagePaise" BIGINT, ADD COLUMN "phone" TEXT, ADD COLUMN "joinedAt" DATE;
+ALTER TABLE "Attendance" ADD COLUMN "hourlyRatePaise" BIGINT, ADD COLUMN "overtimeMinutes" INTEGER NOT NULL DEFAULT 0, ADD COLUMN "overtimePaise" BIGINT NOT NULL DEFAULT 0;

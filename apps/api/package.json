@@ -1,0 +1,35 @@
+{
+  "name": "@constructiq/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "db:generate": "node scripts/prisma-cli.mjs generate",
+    "db:migrate": "node scripts/prisma-cli.mjs migrate dev",
+    "db:seed": "node prisma/seed.js",
+    "test": "vitest run",
+    "db:push": "node scripts/prisma-cli.mjs db push",
+    "db:migrate:deploy": "node scripts/prisma-cli.mjs migrate deploy"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "bcrypt": "^6.0.0",
+    "bullmq": "^6.9.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "ioredis": "^6.2.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "socket.io": "^4.8.4",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.0",
+    "supertest": "^7.1.4",
+    "vitest": "^4.0.8"
+  }
+}

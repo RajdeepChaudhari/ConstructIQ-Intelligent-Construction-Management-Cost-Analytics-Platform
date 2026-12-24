@@ -1,0 +1,620 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  PROJECT_MANAGER
+  SUPERVISOR
+  ACCOUNTANT
+  STORE_MANAGER
+}
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+enum StockMovementType {
+  RECEIPT
+  CONSUMPTION
+  TRANSFER
+  ADJUSTMENT
+  DAMAGE
+}
+
+model Organization {
+  id String @id @default(cuid())
+  name String
+  currency String @default("INR")
+  timezone String @default("Asia/Kolkata")
+  address String?
+  financialYearStartMonth Int @default(4)
+  brandColor String?
+  isDemo Boolean @default(false)
+  users User[]
+  projects Project[]
+  workers Worker[]
+  attendance Attendance[]
+  expenses Expense[]
+  materials Material[]
+  clients Client[]
+  invoices Invoice[]
+  payments InvoicePayment[]
+  siteReports DailySiteReport[]
+  suppliers Supplier[]
+  purchaseOrders PurchaseOrder[]
+  workerPayments WorkerPayment[]
+  importBatches ImportBatch[]
+  purchaseReceipts PurchaseReceipt[]
+  equipment Equipment[]
+  stockTransfers StockTransfer[]
+  supplierPayments SupplierPayment[]
+  expensePayments ExpensePayment[]
+  reportJobs ReportJob[]
+  auditEvents AuditEvent[]
+  createdAt DateTime @default(now())
+}
+model User {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  email String @unique
+  passwordHash String
+  role Role @default(OWNER)
+  refreshTokenHash String?
+  assignedTasks Task[] @relation("TaskAssignee")
+  assignedProjects ProjectMember[]
+  notifications Notification[]
+  notificationPreferences Json?
+  createdAt DateTime @default(now())
+  @@index([organizationId,role])
+}
+model Project {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  code String
+  clientName String?
+  address String?
+  contractValuePaise BigInt @default(0)
+  budgetPaise BigInt @default(0)
+  status ProjectStatus @default(PLANNED)
+  startDate DateTime?
+  expectedEnd DateTime?
+  actualEnd DateTime?
+  projectType String?
+  description String?
+  archivedAt DateTime?
+  budgetRevisions BudgetRevision[]
+  budgetAllocations BudgetAllocation[]
+  billingMilestones BillingMilestone[]
+  createdAt DateTime @default(now())
+  expenses Expense[]
+  workers Worker[]
+  attendance Attendance[]
+  siteReports DailySiteReport[]
+  invoices Invoice[]
+  milestones Milestone[]
+  tasks Task[]
+  members ProjectMember[]
+  equipment Equipment[]
+  @@unique([organizationId,code])
+  @@index([organizationId,status])
+}
+model ProjectMember {
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+  @@id([projectId,userId])
+  @@index([userId,assignedAt])
+}
+enum MilestoneStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  DONE
+}
+model Milestone {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title String
+  weight Decimal @db.Decimal(5,2)
+  status MilestoneStatus @default(PLANNED)
+  targetDate DateTime? @db.Date
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  tasks Task[]
+  @@unique([projectId,title])
+  @@index([projectId,status])
+}
+model Task {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneId String?
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  assignedUserId String?
+  assignee User? @relation("TaskAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  title String
+  description String?
+  status TaskStatus @default(TODO)
+  dueDate DateTime? @db.Date
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([projectId,status])
+  @@index([assignedUserId,status])
+}
+model Worker {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name String
+  trade String
+  dailyWagePaise BigInt
+  hourlyWagePaise BigInt?
+  phone String?
+  joinedAt DateTime? @db.Date
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  attendance Attendance[]
+  payments WorkerPayment[]
+  @@index([organizationId,projectId])
+}
+model Expense {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  category String
+  description String
+  amountPaise BigInt
+  status ExpenseStatus @default(PENDING)
+  incurredAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  payments ExpensePayment[]
+  attachments ExpenseAttachment[]
+  @@index([organizationId,incurredAt])
+}
+model ExpenseAttachment {
+  id String @id @default(cuid())
+  expenseId String
+  expense Expense @relation(fields:[expenseId],references:[id],onDelete:Restrict)
+  uploadedBy String
+  filename String
+  mimeType String
+  content Bytes
+  createdAt DateTime @default(now())
+  @@index([expenseId,createdAt])
+}
+model Material {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  unit String
+  minimumStock Decimal @default(0) @db.Decimal(14,3)
+  movements StockMovement[]
+  purchaseItems PurchaseOrderItem[]
+  @@unique([organizationId,name])
+}
+model StockMovement {
+  id String @id @default(cuid())
+  materialId String
+  projectId String?
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  type StockMovementType
+  quantity Decimal @db.Decimal(14,3)
+  unitCostPaise BigInt?
+  note String?
+  purchaseOrderItemId String?
+  purchaseOrderItem PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id], onDelete: SetNull)
+  purchaseReceiptId String?
+  purchaseReceipt PurchaseReceipt? @relation(fields: [purchaseReceiptId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  @@index([materialId,createdAt])
+}
+
+model StockTransfer {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  materialId String
+  fromProjectId String?
+  toProjectId String?
+  quantity Decimal @db.Decimal(14,3)
+  reference String
+  createdAt DateTime @default(now())
+  @@unique([organizationId,reference])
+  @@index([organizationId,materialId,createdAt])
+}
+model Attendance {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workerId String
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  workDate DateTime @db.Date
+  status AttendanceStatus
+  wageRatePaise BigInt
+  payablePaise BigInt
+  hourlyRatePaise BigInt?
+  overtimeMinutes Int @default(0)
+  overtimePaise BigInt @default(0)
+  createdAt DateTime @default(now())
+  @@unique([workerId,workDate])
+  @@index([organizationId,workDate])
+}
+enum AttendanceStatus {
+  PRESENT
+  HALF_DAY
+  ABSENT
+}
+enum WorkerPaymentKind {
+  ADVANCE
+  WAGE_PAYMENT
+}
+model WorkerPayment {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workerId String
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  kind WorkerPaymentKind
+  amountPaise BigInt
+  reference String
+  paidAt DateTime @default(now())
+  note String?
+  createdAt DateTime @default(now())
+  @@unique([organizationId,reference])
+  @@index([organizationId,workerId,paidAt])
+}
+model ImportBatch {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  idempotencyKey String
+  sourceHash String
+  source String
+  recordCount Int
+  createdAt DateTime @default(now())
+  @@unique([organizationId,idempotencyKey])
+  @@index([organizationId,createdAt])
+}
+model Client {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  email String?
+  phone String?
+  invoices Invoice[]
+}
+model Invoice {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clientId String
+  client Client @relation(fields: [clientId], references: [id])
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  number String
+  totalPaise BigInt
+  paidPaise BigInt @default(0)
+  dueDate DateTime?
+  createdAt DateTime @default(now())
+  payments InvoicePayment[]
+  billingMilestone BillingMilestone?
+  @@unique([organizationId,number])
+  @@index([organizationId,dueDate])
+  @@index([projectId])
+}
+model InvoicePayment {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoiceId String
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reference String?
+  amountPaise BigInt
+  method String
+  receivedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@unique([organizationId,reference])
+  @@index([organizationId,receivedAt])
+}
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+model Supplier {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  email String?
+  phone String?
+  purchaseOrders PurchaseOrder[]
+  createdAt DateTime @default(now())
+  @@index([organizationId,name])
+}
+model PurchaseOrder {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplierId String
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+  number String
+  status PurchaseOrderStatus @default(DRAFT)
+  items PurchaseOrderItem[]
+  receipts PurchaseReceipt[]
+  payments SupplierPayment[]
+  createdAt DateTime @default(now())
+  @@unique([organizationId,number])
+  @@index([organizationId,status])
+}
+
+model SupplierPayment {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields:[purchaseOrderId],references:[id],onDelete:Restrict)
+  amountPaise BigInt
+  reference String
+  paidAt DateTime @default(now())
+  @@unique([organizationId,reference])
+  @@index([purchaseOrderId,paidAt])
+}
+
+model ExpensePayment {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  expenseId String
+  expense Expense @relation(fields:[expenseId],references:[id],onDelete:Restrict)
+  amountPaise BigInt
+  reference String
+  paidAt DateTime @default(now())
+  @@unique([organizationId,reference])
+  @@index([expenseId,paidAt])
+}
+model PurchaseOrderItem {
+  id String @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  materialId String
+  material Material @relation(fields: [materialId], references: [id])
+  quantity Decimal @db.Decimal(14,3)
+  receivedQuantity Decimal @default(0) @db.Decimal(14,3)
+  unitCostPaise BigInt
+  stockMovements StockMovement[]
+  @@index([purchaseOrderId,materialId])
+}
+model PurchaseReceipt {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  idempotencyKey String
+  sourceHash String
+  status PurchaseOrderStatus
+  movements StockMovement[]
+  createdAt DateTime @default(now())
+  @@unique([organizationId,idempotencyKey])
+  @@index([purchaseOrderId,createdAt])
+}
+enum SiteReportStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+}
+model DailySiteReport {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reportDate DateTime @db.Date
+  workCompleted String
+  issues String?
+  delays String?
+  safetyNotes String?
+  notes String?
+  status SiteReportStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  attachments SiteAttachment[]
+  events SiteReportEvent[]
+  references SiteReportReference[]
+  @@unique([projectId,reportDate])
+  @@index([organizationId,reportDate])
+}
+model SiteReportReference {
+  id String @id @default(cuid())
+  reportId String
+  report DailySiteReport @relation(fields:[reportId],references:[id],onDelete:Cascade)
+  type String
+  recordId String
+  label String
+  createdAt DateTime @default(now())
+  @@unique([reportId,type,recordId])
+}
+
+model SiteAttachment {
+  id String @id @default(cuid())
+  reportId String
+  report DailySiteReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  uploadedBy String
+  filename String
+  mimeType String
+  content Bytes
+  createdAt DateTime @default(now())
+  @@index([reportId,createdAt])
+}
+
+model SiteReportEvent {
+  id String @id @default(cuid())
+  reportId String
+  report DailySiteReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actorId String
+  action String
+  note String?
+  createdAt DateTime @default(now())
+  @@index([reportId,createdAt])
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  ASSIGNED
+  MAINTENANCE
+  RETIRED
+}
+
+model Equipment {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name String
+  assetTag String
+  category String
+  status EquipmentStatus @default(AVAILABLE)
+  purchaseCostPaise BigInt?
+  acquiredAt DateTime?
+  lastMaintenanceAt DateTime?
+  ownership String @default("OWNED")
+  rentalStart DateTime?
+  rentalEnd DateTime?
+  rentalRatePaise BigInt?
+  events EquipmentEvent[]
+  notes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId,assetTag])
+  @@index([organizationId,status])
+  @@index([projectId,status])
+}
+
+model BudgetRevision {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields:[projectId],references:[id],onDelete:Restrict)
+  actorId String
+  previousPaise BigInt
+  revisedPaise BigInt
+  reason String
+  createdAt DateTime @default(now())
+  @@index([projectId,createdAt])
+}
+model BudgetAllocation {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields:[projectId],references:[id],onDelete:Restrict)
+  category String
+  amountPaise BigInt
+  actorId String
+  createdAt DateTime @default(now())
+  @@unique([projectId,category])
+}
+model BillingMilestone {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields:[projectId],references:[id],onDelete:Restrict)
+  title String
+  amountPaise BigInt
+  dueDate DateTime? @db.Date
+  invoiceId String? @unique
+  invoice Invoice? @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+  createdAt DateTime @default(now())
+  @@unique([projectId,title])
+}
+model EquipmentEvent {
+  id String @id @default(cuid())
+  equipmentId String
+  equipment Equipment @relation(fields:[equipmentId],references:[id],onDelete:Restrict)
+  projectId String?
+  actorId String
+  type String
+  note String
+  eventDate DateTime @db.Date
+  expenseId String?
+  createdAt DateTime @default(now())
+  @@index([equipmentId,eventDate])
+}
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key String
+  kind String
+  title String
+  message String
+  path String
+  readAt DateTime?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([userId,key])
+  @@index([userId,readAt,createdAt])
+}
+
+model ReportJob {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  requestedBy String
+  title String
+  format String
+  snapshot Json
+  status String @default("QUEUED")
+  content Bytes?
+  error String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([organizationId,createdAt])
+  @@index([status,createdAt])
+}
+model AuditEvent {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  actorId String
+  action String
+  entityId String?
+  createdAt DateTime @default(now())
+  @@index([organizationId,createdAt])
+}
+
